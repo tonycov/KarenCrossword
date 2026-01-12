@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Karen's 40th — Mobile Birthday Crossword</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="hero">
+      <div class="hero-left">
+        <h1>Happy 40th, Karen!</h1>
+        <p class="subtitle">A tiny birthday crossword — tap letters to fill. Celebrate, complete, confetti!</p>
+      </div>
+      <div class="hero-right">
+        <div class="age-bubble">40</div>
+      </div>
+    </header>
+
+    <section class="game-area">
+      <div class="crossword-wrap">
+        <div id="crossword" class="crossword-grid" role="application" aria-label="Crossword puzzle"></div>
+        <div class="controls">
+          <button id="orientationBtn" class="btn">Direction: Across</button>
+          <button id="checkBtn" class="btn primary">Check</button>
+          <button id="revealBtn" class="btn">Reveal</button>
+        </div>
+      </div>
+
+      <aside class="clues">
+        <h2>Clues</h2>
+        <div class="clue-section">
+          <h3>Across</h3>
+          <ol id="acrossList"></ol>
+        </div>
+        <div class="clue-section">
+          <h3>Down</h3>
+          <ol id="downList"></ol>
+        </div>
+      </aside>
+    </section>
+
+    <section class="keyboard-wrap">
+      <div id="keyboard" class="keyboard"></div>
+    </section>
+
+    <div id="message" class="message toast" aria-live="polite"></div>
+
+    <!-- Confetti container (created hidden, shown on win) -->
+    <div id="confetti" class="confetti"></div>
+
+    <footer class="footer">
+      <small>Made with 🎉 for Karen Coventry's 40th birthday</small>
+    </footer>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
