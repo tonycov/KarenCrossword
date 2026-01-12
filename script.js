@@ -1,5 +1,6 @@
-// Mobile-friendly crossword for Karen Coventry's 40th — all words hardcoded.
-// Puzzle layout is a 9x9 grid. Words and placement are fixed for this one-time puzzle.
+// Mobile-friendly crossword for Karen Coventry's 40th — words hardcoded.
+// Redesigned: more intersections, balanced across/down (4 each), and the clues are
+// laid out in two columns (across | down) so Down clues appear alongside Across.
 
 (() => {
   // Grid size
@@ -7,14 +8,16 @@
 
   // Word definitions (hardcoded). Each word has:
   // id, answer, clue, row (0-based), col (0-based), dir: "across"|"down", number
-  // Note: Across words are placed on different rows except KAREN is down which intersects COVENTRY.
+  // The layout was chosen to increase intersections and make the puzzle denser.
   const WORDS = [
     { id: '1-across', number: 1, answer: 'COVENTRY', clue: "Karen's last name", row: 2, col: 0, dir: 'across' }, // row2 col0..7
+    { id: '1-down',   number: 1, answer: 'CAKE',    clue: "Sweet centerpiece with candles", row: 2, col: 0, dir: 'down' }, // row2..5 col0
     { id: '2-down',   number: 2, answer: 'KAREN',   clue: "The birthday girl's first name", row: 0, col: 6, dir: 'down' }, // col6 row0..4
     { id: '3-across', number: 3, answer: 'BIRTHDAY',clue: "What we're celebrating", row: 5, col: 1, dir: 'across' }, // row5 col1..8
     { id: '4-across', number: 4, answer: 'FORTY',   clue: "The big milestone age", row: 6, col: 1, dir: 'across' }, // row6 col1..5
-    { id: '5-across', number: 5, answer: 'CAKE',    clue: "Sweet centerpiece with candles", row: 7, col: 2, dir: 'across' }, // row7 col2..5
+    { id: '5-down',   number: 5, answer: 'LOVE',    clue: "Feeling (and a common card sentiment)", row: 0, col: 2, dir: 'down' }, // col2 row0..3
     { id: '6-across', number: 6, answer: 'BALLOONS',clue: "Colorful helium decorations", row: 8, col: 0, dir: 'across' }, // row8 col0..7
+    { id: '7-down',   number: 7, answer: 'DOWN',    clue: "Opposite of up", row: 5, col: 6, dir: 'down' }, // col6 row5..8
   ];
 
   // Create a map of used cells to their letter (solution)
@@ -55,11 +58,11 @@
   const revealBtn = document.getElementById('revealBtn');
   const keyboardEl = document.getElementById('keyboard');
   const messageEl = document.getElementById('message');
-  const confettiEl = document.getElementById('confetti');
 
   // Build grid cells
   const cells = {}; // "r,c" -> input element or null if block
   for (let r = 0; r < ROWS; r++) {
+    const rowFrag = document.createDocumentFragment();
     for (let c = 0; c < COLS; c++) {
       const container = document.createElement('div');
       container.className = 'cell';
@@ -92,8 +95,9 @@
         container.appendChild(input);
         cells[`${r},${c}`] = input;
       }
-      crosswordEl.appendChild(container);
+      rowFrag.appendChild(container);
     }
+    crosswordEl.appendChild(rowFrag);
   }
 
   // Populate clues
@@ -129,9 +133,28 @@
     return list;
   }
 
+  // Small on-screen keyboard (letters A-Z + backspace)
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+  function buildKeyboard() {
+    keyboardEl.innerHTML = '';
+    letters.forEach(l => {
+      const b = document.createElement('button');
+      b.className = 'btn';
+      b.textContent = l;
+      b.addEventListener('click', () => insertLetter(l));
+      keyboardEl.appendChild(b);
+    });
+    const back = document.createElement('button');
+    back.className = 'btn';
+    back.textContent = '⌫';
+    back.addEventListener('click', backspace);
+    keyboardEl.appendChild(back);
+  }
+  buildKeyboard();
+
   // State
   let currentDirection = 'across'; // user toggle
-  let selectedWordId = WORDS[0].id; // default
+  let selectedWordId = WORDS.find(w => w.dir === 'across').id; // default to first across
   let selectedCell = null;
 
   // Selection and highlighting
@@ -199,127 +222,67 @@
     if (!chosen) chosen = WORDS.find(x => x.id === meta.words[0]);
 
     if (chosen) selectWord(chosen.id);
-
-    // focus that cell's input
-    const input = cells[key];
-    if (input) { input.focus(); selectedCell = {r,c}; }
   });
 
-  // on-screen keyboard generation (A-Z, backspace, clear)
-  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-  function buildKeyboard() {
-    keyboardEl.innerHTML = '';
-    for (const l of letters) {
-      const k = document.createElement('div');
-      k.className = 'key';
-      k.textContent = l;
-      k.addEventListener('click', () => handleKey(l));
-      keyboardEl.appendChild(k);
-    }
-    const back = document.createElement('div');
-    back.className = 'key wide';
-    back.textContent = '⌫';
-    back.addEventListener('click', () => handleBack());
-    keyboardEl.appendChild(back);
-
-    const clear = document.createElement('div');
-    clear.className = 'key wide';
-    clear.textContent = 'Clear';
-    clear.addEventListener('click', () => handleClear());
-    keyboardEl.appendChild(clear);
-  }
-  buildKeyboard();
-
-  // handle key input — fills current selected cell then advances along selectedWordId direction
-  function handleKey(letter) {
-    if (!selectedWordId || !selectedCell) {
-      // focus first cell of selected word
-      const word = WORDS.find(w => w.id === selectedWordId);
-      const coords = getWordCells(word);
-      selectedCell = coords[0];
-    }
-    const {r,c} = selectedCell;
-    const input = cells[`${r},${c}`];
-    if (!input) return;
-    input.value = letter;
-    moveNextInWord(1);
-  }
-
-  function handleBack() {
+  // keyboard interactions
+  function insertLetter(ch) {
     if (!selectedCell) return;
     const {r,c} = selectedCell;
     const input = cells[`${r},${c}`];
-    if (input && input.value) {
-      input.value = '';
-      return;
-    }
-    // move backward
+    if (!input) return;
+    input.value = ch;
+    moveNextInWord(1);
+  }
+
+  function backspace() {
+    if (!selectedCell) return;
+    const {r,c} = selectedCell;
+    const input = cells[`${r},${c}`];
+    if (!input) return;
+    input.value = '';
     moveNextInWord(-1, true);
   }
 
-  function handleClear() {
-    // clear current word
+  function moveNextInWord(delta, stayIfEmpty = false) {
     const word = WORDS.find(w => w.id === selectedWordId);
-    for (const {r,c} of getWordCells(word)) {
-      const input = cells[`${r},${c}`];
-      if (input) input.value = '';
-    }
-    // focus start
-    const first = getWordCells(word)[0];
-    const el = cells[`${first.r},${first.c}`];
-    if (el) { el.focus(); selectedCell = {r:first.r,c:first.c}; }
-  }
-
-  // move to next cell in the currently selected word.
-  function moveNextInWord(step = 1, allowEmptyFocus = false) {
-    const word = WORDS.find(w => w.id === selectedWordId);
+    if (!word) return;
     const coords = getWordCells(word);
-    // find index of selectedCell
-    let idx = coords.findIndex(pos => pos.r === selectedCell.r && pos.c === selectedCell.c);
-    if (idx === -1) idx = 0;
-    let next = idx + step;
-    if (next < 0) next = 0;
-    if (next >= coords.length) next = coords.length - 1;
-    const target = coords[next];
-    const input = cells[`${target.r},${target.c}`];
-    if (input) {
-      selectedCell = {r: target.r, c: target.c};
-      // highlight DOM selected cell
-      document.querySelectorAll('.cell').forEach(el => el.classList.remove('selected'));
-      const cellEl = document.querySelector(`.cell[data-r='${target.r}'][data-c='${target.c}']`);
-      if (cellEl) cellEl.classList.add('selected');
-      if (!allowEmptyFocus || input.value === '') input.focus();
+    // find index of selectedCell in coords
+    let idx = coords.findIndex(p => p.r === selectedCell.r && p.c === selectedCell.c);
+    if (idx === -1) {
+      idx = 0;
+    } else {
+      if (!stayIfEmpty && delta > 0) {
+        // only advance if current cell has a letter
+        const val = (cells[`${selectedCell.r},${selectedCell.c}`].value || '').trim();
+        if (!val) return;
+      }
+      idx = idx + delta;
+    }
+    if (idx < 0) idx = 0;
+    if (idx >= coords.length) idx = coords.length - 1;
+    const next = coords[idx];
+    selectedCell = {r: next.r, c: next.c};
+    const nextCell = document.querySelector(`.cell[data-r='${next.r}'][data-c='${next.c}']`);
+    if (nextCell) {
+      clearHighlights();
+      selectWord(word.id);
+      // re-highlight selected cell (selectWord will highlight first cell; now focus the correct one)
+      const cellEl = document.querySelector(`.cell[data-r='${next.r}'][data-c='${next.c}']`);
+      if (cellEl) {
+        cellEl.classList.add('selected');
+        const input = cells[`${next.r},${next.c}`];
+        if (input) input.focus();
+      }
     }
   }
 
-  // keyboard physical input (for accessibility) — map A-Z and backspace
-  document.addEventListener('keydown', (e) => {
-    if (/^[a-zA-Z]$/.test(e.key)) {
-      handleKey(e.key.toUpperCase());
-      e.preventDefault();
-    } else if (e.key === 'Backspace') {
-      handleBack();
-      e.preventDefault();
-    } else if (e.key === 'ArrowRight') {
-      moveNextInWord(1);
-      e.preventDefault();
-    } else if (e.key === 'ArrowLeft') {
-      moveNextInWord(-1);
-      e.preventDefault();
-    } else if (e.key === 'Enter') {
-      checkAll();
-      e.preventDefault();
-    }
-  });
-
-  // click on input focuses and sets selectedCell
-  Object.entries(cells).forEach(([k, input]) => {
+  // Allow typing into inputs via click (mobile OS keyboard suppressed via inputMode=none)
+  Object.values(cells).forEach(input => {
     input.addEventListener('focus', () => {
-      const [r,c] = k.split(',').map(Number);
-      selectedCell = {r,c};
-      document.querySelectorAll('.cell').forEach(el => el.classList.remove('selected'));
-      const cellEl = document.querySelector(`.cell[data-r='${r}'][data-c='${c}']`);
-      if (cellEl) cellEl.classList.add('selected');
+      // update selectedCell to reflect this input focus
+      const parent = input.parentElement;
+      selectedCell = { r: Number(parent.dataset.r), c: Number(parent.dataset.c) };
     });
     // prevent OS keyboard from showing on mobile: keep inputMode none — still allow paste? We'll ignore paste
     input.addEventListener('input', (e) => {
@@ -383,6 +346,7 @@
   }
 
   // Confetti celebration (simple emoji pieces)
+  const confettiEl = document.getElementById('confetti');
   function celebrate() {
     confettiEl.innerHTML = '';
     confettiEl.style.display = 'block';

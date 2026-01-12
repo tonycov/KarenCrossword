@@ -30,13 +30,20 @@
 
       <aside class="clues">
         <h2>Clues</h2>
-        <div class="clue-section">
-          <h3>Across</h3>
-          <ol id="acrossList"></ol>
-        </div>
-        <div class="clue-section">
-          <h3>Down</h3>
-          <ol id="downList"></ol>
+
+        <!-- Two-column clue layout:
+             Across shown in the left column, Down shown in the right column.
+             This reduces vertical scrolling by making better use of horizontal space. -->
+        <div class="clues-columns">
+          <div class="clue-section">
+            <h3>Across</h3>
+            <ol id="acrossList"></ol>
+          </div>
+
+          <div class="clue-section">
+            <h3>Down</h3>
+            <ol id="downList"></ol>
+          </div>
         </div>
       </aside>
     </section>
